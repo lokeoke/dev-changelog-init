@@ -1,10 +1,10 @@
 ---
-issue: {ISSUE}
-date: {YYYY-MM-DD}
+issue: "{ISSUE}"
+date: "{YYYY-MM-DD}"
 paths:
-  - {path/one}
+  - "{path/one}"
 tags:
-  - {tag-one}
+  - "{tag-one}"
 ---
 
 # {ISSUE}-{NUMBER} {Title Summary}

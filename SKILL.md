@@ -138,7 +138,7 @@ detailed prose below each scenario gives the exact wording and defaults.
 
 | Scenario | Base questions to ask |
 | --- | --- |
-| A | Name+directory default (silent, confirmed at Phase 2 plan gate — see below), Q1 Filename convention, Q2 Template sections+heading shape, Q3 Trigger philosophy (+ skill location if unknown), Q4 Commit `INDEX.md`?, Q5 Starter tags |
+| A | Name+directory default (silent, confirmed at Phase 2 plan gate — see below), Q1 Filename convention, Q2 Template sections+heading shape, Q3 Trigger philosophy (+ skill location if unknown), Q4 Commit `INDEX.md`?, Q5 Starter tags, Q6 Post-commit handling |
 | B | Backfill-option question (3 choices); add trigger-mechanism file question only if Phase 0 flagged it unclear |
 | C / Partial | Path-choice question (Verify only / Extend the gap / Rebuild from scratch) |
 
@@ -151,11 +151,11 @@ answer.
 
 | # | Scenario | If user answers Replace — questions to ask | If user answers Leave — questions to ask |
 | --- | --- | --- | --- |
-| O1 | A | None — reuse the Q1-Q5 answers already gathered | None — treat overlap as the existing convention and edit it in place per Phase 3.4 |
-| O2 | B | Ask filename convention, template sections+heading shape, trigger philosophy (scoped to this replacement only) | None — edit in place per Phase 3.4 |
-| O3 | C / Partial | Same three questions as O2 | None — edit in place per Phase 3.4 |
+| O1 | A | None — reuse the Q1-Q6 answers already gathered | None — treat overlap as the existing convention and edit it in place per Phase 3.4 |
+| O2 | B | Ask filename convention, template sections+heading shape, trigger philosophy, and post-commit handling (scoped to this replacement only) | None — edit in place per Phase 3.4 |
+| O3 | C / Partial | Same four questions as O2 | None — edit in place per Phase 3.4 |
 
-**Scenario A** — name + directory settle silent first (below), then five
+**Scenario A** — name + directory settle silent first (below), then six
 questions, this order:
 
 **Name + directory** — default `dev-changelog` / `docs/changelog/`, no ask.
@@ -201,6 +201,17 @@ preference, and cannot default.
 5. **Starter tags** — list 5-10 tags for the main repo areas and stack (e.g.
    `api`, `db`, `frontend`), or confirm an empty starter list. Seeds the
    starter vocabulary in 3.1.
+6. **Post-commit handling** — default to leaving each changelog change
+   unstaged and uncommitted. Offer follow-up docs commit, or follow-up docs
+   commit plus push, as explicit alternatives. If the user selects pushing,
+   require resolving the default branch through the hosting provider and
+   checking branch protection plus applicable repository/organization
+   rulesets. For GitHub, include commands to inspect branch protection and
+   matching repo/org rulesets, and stop if APIs, permissions, or rule
+   applicability are inconclusive. Stop and leave the commit local if the
+   target is default/protected or either status is unknown. Include these
+   checks, staged-file checks, push failure behavior, and post-push
+   verification in the generated skill.
 
 **Scenario A early-out** — if, at any point (including mid-flow), the user
 confirms the changelog will stay small (see "When NOT to use this"), stop
@@ -261,7 +272,7 @@ authorization to overwrite another skill's file.
 Merge everything settled in Phases 0-1 — frontmatter schema, index format,
 settled script/task-runner naming, settled trigger-mechanism file list, the
 `issue` derivation rule for non-issue-id filename conventions (Phase 1 Q1), committed-vs-ignored `INDEX.md` choice, Scenario
-A name+directory default plus five answers, or Scenario B backfill choice, or
+A name+directory default plus six answers, or Scenario B backfill choice, or
 Scenario C chosen path — into one concrete, scannable plan. Include the Phase 3
 checklist table with final Done/Missing state and planned action for every
 Missing row. This is the one place the Phase 0 table is reproduced in full
@@ -454,13 +465,14 @@ template at `assets/dev-changelog/` (`SKILL.md` + `dev-changelog-template.md`),
 copy into target repo own skill location (wherever Phase 0 found repo skill
 mechanism live — e.g. `.claude/skills/<name>/`, `.agents/skills/<name>/`, or
 equivalent) and rename/fill with Phase 1 Scenario A answers: name, directory,
-filename convention, template shape, trigger philosophy. Bundled template already
-have right shape — Core Rule (ask once for first entry per issue, update
-automatic no ask again after), numbered workflow (inspect finished commit →
-detect issue/PR identity across whatever tracker this repo use → find or
-create matching file → fill frontmatter and body → run rebuild script) — so
-this step is adaptation (fill placeholders, rename `<CHANGELOG_DIR>`/`{ISSUE}`
-conventions to what Phase 1 settle on), no invention from blank page.
+filename convention, template shape, trigger philosophy, and post-commit
+handling. Bundled template already have right shape — Core Rule (ask once for
+first entry per issue, update automatic no ask again after), numbered workflow
+(inspect finished commit, named PR, or issue scope → detect issue identity
+across whatever tracker this repo use → find or create matching file → fill
+frontmatter and body → run rebuild script) — so this step is adaptation (fill
+placeholders, rename `<CHANGELOG_DIR>`/`{ISSUE}` conventions to what Phase 1
+settle on, and apply Q6 post-commit handling), no invention from blank page.
 
 ### 3.5 Announce the skill and wire the trigger mechanism
 
