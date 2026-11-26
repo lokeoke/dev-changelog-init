@@ -201,10 +201,22 @@ name one commit before continuing.
      only the changelog file, inspect the staged paths again, and stop if any
      unrelated file appears. Commit only the changelog file with the
      repository's configured message convention.
-   - Push only when the configured policy allows it. Before pushing, verify
-     the current branch is not the repository's default or a protected
-     branch; otherwise stop and report. Never force-push or amend to recover
-     from a failed push.
+   - Push only when the configured policy allows it. Resolve the default
+     branch through the hosting provider (for GitHub, use
+     `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`) and
+     compare it with the current branch. Check branch protection and all
+     applicable repository or organization rulesets for the target branch.
+     For GitHub, inspect the branch with
+     `gh api repos/<owner>/<repo>/branches/<branch>/protection`, and inspect
+     repository rulesets (`gh api repos/<owner>/<repo>/rulesets --paginate`)
+     plus organization rulesets when applicable
+     (`gh api orgs/<org>/rulesets --paginate`). Check ruleset patterns against
+     the target branch; a missing branch-protection response does not replace
+     checking rulesets. If the target is the default or a protected branch,
+     or an API, permission, or rule-matching check is unavailable or
+     inconclusive, stop and leave the commit local. Do not treat a successful
+     push as a protection check. Never force-push or amend to recover from a
+     failed push.
    - After a successful push, verify the changelog is clean and the branch is
      not ahead of its upstream.
    - Never stage unrelated files.

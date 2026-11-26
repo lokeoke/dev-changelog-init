@@ -203,9 +203,15 @@ preference, and cannot default.
    starter vocabulary in 3.1.
 6. **Post-commit handling** — default to leaving each changelog change
    unstaged and uncommitted. Offer follow-up docs commit, or follow-up docs
-   commit plus push, as explicit alternatives. Never push to a default or
-   protected branch. If the user selects pushing, include staged-file checks,
-   push failure behavior, and post-push verification in the generated skill.
+   commit plus push, as explicit alternatives. If the user selects pushing,
+   require resolving the default branch through the hosting provider and
+   checking branch protection plus applicable repository/organization
+   rulesets. For GitHub, include commands to inspect branch protection and
+   matching repo/org rulesets, and stop if APIs, permissions, or rule
+   applicability are inconclusive. Stop and leave the commit local if the
+   target is default/protected or either status is unknown. Include these
+   checks, staged-file checks, push failure behavior, and post-push
+   verification in the generated skill.
 
 **Scenario A early-out** — if, at any point (including mid-flow), the user
 confirms the changelog will stay small (see "When NOT to use this"), stop
