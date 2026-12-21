@@ -397,7 +397,10 @@ conflicts. If Q4 = ignored (default), add the index path to `.gitignore`; the
 file is still generated locally for humans to browse.
 
 Format: one row per entry (table or list, whatever fit repo docs style), full
-paths shown — no truncate. Rows are never truncated, so every path stays searchable. Sort by date descending is fine default;
+paths shown without truncation. Escape backslashes, carriage returns, and
+line feeds for display so paths cannot split the row or be confused with
+literal escape sequences. Search keeps the original frontmatter values.
+Sort by date descending is fine default;
 adapt if repo own changelog ordering convention differ. In Scenario A, this
 start as valid, empty-but-well-formed index (header +
 empty table body) — both reference scripts already handle zero entries right.
