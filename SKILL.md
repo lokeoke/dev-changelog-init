@@ -455,21 +455,22 @@ read, stop, report its path, and do not write the scripts from memory.
 creates these files must keep one file per PR (or branch when no PR exists).
 On each create-or-update:
 
-1. Establish ownership before editing. Exact `pr` identity match is
-   authoritative. Without a `pr` match, update only an entry added on the
-   current branch with matching issue and no `pr` set, or a new file
-   in the working tree;
-   never infer ownership from issue match alone. A follow-up PR gets a new
-   entry, linked in prose to prior issue entries. Unknown ownership fails
-   closed: create a new entry or surface the git error.
-2. Fill/extend frontmatter (issue and PR ID from known metadata; date from
-   commit, set only when missing — see 3.1; paths unioned only across commits
-   in this PR's entry, excluding changelog directory; tags from vocabulary,
-   prefer reuse). If `git show --name-only` fails or git
+1. Establish the work being documented and the write destination before
+   editing. Follow the bundled workflow's scope and ownership checks: exact
+   `pr` identity is authoritative; otherwise a file with no `pr` must be
+   proven to be a new entry for the selected branch. An issue match alone
+   never grants ownership, including on the base branch. A follow-up PR
+   gets a new entry linked to prior issue entries.
+2. Fill/extend frontmatter (issue and PR ID from known metadata; date from the
+   selected commit, set only when missing — see 3.1; paths unioned only across
+   the work documented in this PR's entry, excluding changelog directory;
+   tags from vocabulary, prefer reuse). If `git show --name-only` fails or git
    history is unavailable, set `paths: []` only if that entry has no `paths`
    yet, leave any existing `paths` values unchanged, and report the fallback
    to the user.
 3. Never change `date`, `issue`, or an already-set `pr` on later updates.
+   If a known PR's owned entry has no `pr`, fill it and rebuild the index
+   even when the scope's content is already documented.
 4. Refine the PR's existing sections instead of appending one mini-log per
    commit; re-read and preserve concurrent edits.
 5. Run rebuild script so index never goes stale.

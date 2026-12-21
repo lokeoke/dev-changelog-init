@@ -70,9 +70,7 @@ name one commit before continuing.
      no PR exists. If several PRs or branches qualify, ask the user to select
      one before continuing; never combine their work into one entry.
    - Use the selected scope for skip decisions, implementation details, and
-     `paths`. For a new PR- or issue-scoped entry, select the most recent
-     commit in scope whose message contains the issue id, or the most recent
-     commit in scope if none matches.
+     `paths`.
    - If a named scope cannot be resolved, report what blocked resolution, ask
      the user to confirm the intended scope, and stop. Do not substitute HEAD
      or the current branch.
@@ -86,10 +84,13 @@ name one commit before continuing.
 
 2. Resolve PR and issue identities separately.
    - Use the PR or branch resolved in step 1 for a named scope. For a single
-     commit, try `gh pr view --json number,title,body,headRefName,baseRefName`
-     when available; use the PR only if the selected commit belongs to it.
-     Otherwise use the current branch only if it contains the selected commit
-     (`git branch --show-current` identifies the branch).
+     commit, try `gh pr view --json number,title,body,headRefName,baseRefName,commits`
+     when available; use the PR only if the selected commit is in its commit
+     list. Otherwise verify that the commit is part of the source branch's
+     own work. For a feature branch, check `<BASE>..<SCOPE_HEAD>` (refs from
+     step 3b); being reachable from the branch tip is not enough. If the
+     owner is unclear, stop and ask for the intended PR or branch, or for
+     approval to document the commit on its own and where to write it.
    - Store a known GitHub PR as `#<number>` in `pr` frontmatter. For another
      PR system, use its platform-native identifier consistently (for example
      `!42` or a full PR URL when no unique short identifier exists).
@@ -108,15 +109,26 @@ name one commit before continuing.
      neither PR nor branch could be resolved; a commit hash gives a fallback
      issue label, not permission to update a branch entry. Treat these
      fallbacks and legacy `MISC` as not having a real issue.
+   - Before looking for a writable entry, verify that the checkout belongs
+     to the selected PR or branch. If it does not (for example, documenting
+     a merged PR from another branch), ask the user to confirm a destination
+     in the same repository before writing anything. Destination branch
+     and working-tree changes do not become part of the documented scope.
+     For a confirmed standalone commit, use the commit hash identity in
+     the approved destination and do not claim a PR or branch entry.
 
 3. Find a changelog file owned by this PR/branch.
+   For a confirmed standalone commit, skip PR/branch matching. Only reuse
+   entries proven to document that exact commit with no `pr`; apply the
+   action table to those matches.
+
    a. **Match by `pr`.** When PR identity is known, read entry frontmatter and
-      match exact `pr` identity in the checkout, selected scope, and base
-      branch. An exact match decides ownership (action rows 7-8) and skips
-      b-d. Count the same path only once. If the owned entry exists only on
-      the base, use that version rather than creating a duplicate; if the
-      checkout shows a rename, deletion, or different owner at that path,
-      stop and ask before writing.
+      match exact `pr` identity in the destination checkout, selected scope,
+      and base branch. An exact match decides ownership (action rows 7-8)
+      and skips b-d. Count the same path only once. If the owned entry exists
+      only in a selected ref, start from that version rather than creating
+      a duplicate. Stop and ask if the destination has a rename, deletion,
+      different owner, or conflicting edits at that path.
       Keep its existing `issue` value even when PR metadata changes; mention
       any additional issue in the Goal. Never edit or merge multiple matches
       silently.
@@ -128,17 +140,18 @@ name one commit before continuing.
       resolved, ask for the base. For a named PR, its added-file list can also
       identify candidates. Never substitute an unrelated checkout's HEAD.
    c. **Working-tree additions.** Add staged additions and untracked files
-      from `git status --short <CHANGELOG_DIR>`; only new files for this task
-      qualify.
-   d. **Filter.** Keep only `{issue}-*.md` candidates whose filename issue
-      matches the current issue. Drop any candidate with a non-empty `pr`:
-      exact matches were already handled in (a), so a set `pr` here belongs
-      to another PR (for example, carried in by a stacked branch) or cannot be
-      verified because PR lookup is unavailable. Modified historical
-      files are not proof of ownership.
-   e. **Decide.** Apply action rows 7-11. Look for prior entries for the real
-      issue in the checkout and base branch. Those entries inform linking and
-      numbering, not ownership.
+      from `git status --short <CHANGELOG_DIR>` only if the checkout is the
+      selected branch and the files belong to this task.
+   d. **Filter.** Keep only `{issue}-*.md` candidates proven to have been
+      added for the selected PR/branch, not inherited from another branch.
+      Drop any candidate with a non-empty `pr`: exact matches were handled
+      in (a). Modified historical files are not proof of ownership. For
+      work without a real issue, an existing legacy `MISC` entry can also
+      match, but only with the same proof of ownership. Keep its issue
+      value unchanged.
+   e. **Decide.** Look for prior entries for the real issue in the checkout
+      and base branch before applying action rows 7-11. Those entries inform
+      linking and numbering, not ownership.
    - If the base cannot be established or the diff/status command fails, do
      not infer ownership from issue match alone; create a new entry or report
      the actionable git error rather than risking an edit to old history.
@@ -203,8 +216,10 @@ name one commit before continuing.
        string (for example `"#42"`). Omit when no PR is known; add it later
        only when updating a file already proven to belong to that PR. Freeze
        it after setting.
-     - `date` — on create, set to the committer date of the commit selected
-       in step 1 (`git show -s --format=%cs <COMMIT>`). Set once on create; the
+     - `date` — on create, use the selected commit's committer date
+       (`git show -s --format=%cs <COMMIT>`). For a named PR or issue, use the
+       newest in-scope commit whose message references the real issue id; if
+       none matches or no real issue is known, use the newest in scope. The
        `git log --follow --diff-filter=A --format=%cs -- <file>` form is only
        for reconstructing `date` on an already-committed changelog file that
        lacks it.
@@ -249,17 +264,17 @@ name one commit before continuing.
      any other post-commit change (see below).
    - Follow the repository's configured post-commit policy. If no policy was
      configured, leave the changelog unstaged and uncommitted.
-   - For a follow-up docs commit, confirm the checkout is the selected
-     PR/branch or an explicit destination approved by the user. If it is
-     neither, leave the entry unstaged and report the mismatch. Then inspect
+   - For a follow-up docs commit, recheck the write destination from step 2
+     before staging. Then inspect
      `git diff --cached --name-only`. If any file other than the changelog
      file is already staged, stop without changing the index. Otherwise stage
      only the changelog file, inspect the staged paths again, and stop if any
      unrelated file appears. Commit only the changelog file with the
      repository's configured message convention.
    - Push only when the configured policy allows it. Resolve the destination
-     repository and branch and check that destination, not just the local
-     branch name. Resolve the destination repository's default branch through
+     repository and branch before pushing. If that target is not the selected
+     PR/branch or an approved destination, leave the commit local. Resolve the
+     destination repository's default branch through
      the hosting provider (for GitHub, use `gh repo view <owner>/<repo> --json
      defaultBranchRef --jq .defaultBranchRef.name`). Check branch protection and all
      applicable repository or organization rulesets for the target branch.
