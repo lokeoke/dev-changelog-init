@@ -95,7 +95,10 @@ export function collectRows() {
 }
 
 function formatIndexPath(path) {
-  const escaped = path.replaceAll("\\", "\\\\").replaceAll("\r", "\\r").replaceAll("\n", "\\n");
+  const escaped = String(path)
+    .replaceAll("\\", "\\\\")
+    .replaceAll("\r", "\\r")
+    .replaceAll("\n", "\\n");
   return `\`${escaped}\``;
 }
 

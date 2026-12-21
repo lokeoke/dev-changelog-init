@@ -399,7 +399,9 @@ file is still generated locally for humans to browse.
 Format: one row per entry (table or list, whatever fit repo docs style), full
 paths shown without truncation. Escape backslashes, carriage returns, and
 line feeds for display so paths cannot split the row or be confused with
-literal escape sequences. Search keeps the original frontmatter values.
+literal escape sequences. Convert legacy YAML scalars, such as unquoted
+numeric filenames, to strings for display. Search keeps the original
+frontmatter values.
 Sort by date descending is fine default;
 adapt if repo own changelog ordering convention differ. In Scenario A, this
 start as valid, empty-but-well-formed index (header +
