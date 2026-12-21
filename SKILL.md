@@ -444,8 +444,9 @@ creates these files must keep one file per PR (or branch when no PR exists).
 On each create-or-update:
 
 1. Establish ownership before editing. Exact `pr` identity match is
-   authoritative. Without PR metadata, update only an entry added on the
-   current branch with matching issue, or a new file in the working tree;
+   authoritative. Without a `pr` match, update only an entry added on the
+   current branch with matching issue and no conflicting `pr`, or a new file
+   in the working tree;
    never infer ownership from issue match alone. A follow-up PR gets a new
    entry, linked in prose to prior issue entries. Unknown ownership fails
    closed: create a new entry or surface the git error.

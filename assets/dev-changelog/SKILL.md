@@ -107,8 +107,10 @@ specifies a commit range, ask the user to name one commit before continuing.
       from `git status --short <CHANGELOG_DIR>`; only new files for this task
       qualify.
    d. **Filter.** Keep only `{issue}-*.md` candidates whose filename issue
-      matches the current issue. Modified historical files are not proof of
-      ownership.
+      matches the current issue. When the current PR identity is known, also
+      drop candidates whose `pr` is set to a different PR (for example,
+      another PR's entry carried in by a stacked branch). Modified historical
+      files are not proof of ownership.
    e. **Decide.** Apply decision table rows 6-9 to the candidates found.
    - If the base cannot be established or the diff/status command fails, do
      not infer ownership from issue match alone; create a new entry or report
@@ -153,8 +155,9 @@ specifies a commit range, ask the user to name one commit before continuing.
      and ask rather than overwriting them.
    - If every file changed by `<COMMIT>` already appears in this PR's file
      `paths` and its content already covers this commit's changes, report that
-     the commit was already documented and make no edits unless the user asks
-     for a refresh.
+     the commit was already documented and make no content edits unless the
+     user asks for a refresh. If this PR's identifier is known but the file
+     has no `pr` yet, still set `pr` (step 6 rules) so PR-ID search finds it.
 
 6. Preserve the template shape and fill the frontmatter.
    - Use `dev-changelog-template.md` (bundled alongside this file) for new files.
