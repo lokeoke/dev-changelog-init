@@ -1,8 +1,8 @@
 # dev-changelog-init
 
-Agent skill that sets up a searchable, per-issue changelog: bootstraps a
-convention from scratch, adds an index to one that already exists, or
-verifies a partial setup.
+Agent skill that sets up a searchable changelog grouped by issue, with one
+entry per PR: bootstraps a convention from scratch, adds an index to one that
+already exists, or verifies a partial setup.
 
 ## Why
 
@@ -12,7 +12,9 @@ three — tracker-, language-, and task-runner-agnostic.
 
 ## What it sets up
 
-- Frontmatter: `issue`, `date`, `paths`, `tags`
+- Frontmatter: `issue`, optional `pr`, `date`, `paths`, `tags`
+- One changelog file per PR (or branch without a PR); later PRs add linked
+  entries instead of enlarging files from earlier PRs.
 - Generated, deterministic `INDEX.md` — gitignored by default, because a committed
   index conflicts on every parallel PR; opt in to committing it (with a
   `merge=union` attribute and conflict-free output) if you need it in git
@@ -70,7 +72,7 @@ Any tracker, or none, works. The `.mjs` reference scripts need adapting
 | `assets/dev-changelog/SKILL.md` | Post-commit entry creation/update workflow. |
 | `assets/dev-changelog/dev-changelog-template.md` | Entry template with frontmatter. |
 | `assets/rebuild-dev-changelog-index.reference.mjs` | Deterministic index generator reference. |
-| `assets/search-dev-changelog.reference.mjs` | Path/tag/title search reference; builds rows in memory, no index file needed. |
+| `assets/search-dev-changelog.reference.mjs` | Path/tag/PR/title search reference; builds rows in memory, no index file needed. |
 
 ## License
 
