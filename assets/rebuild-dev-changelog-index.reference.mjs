@@ -94,6 +94,14 @@ export function collectRows() {
   return rows;
 }
 
+function formatIndexPath(path) {
+  const escaped = String(path)
+    .replaceAll("\\", "\\\\")
+    .replaceAll("\r", "\\r")
+    .replaceAll("\n", "\\n");
+  return `\`${escaped}\``;
+}
+
 function main() {
   const rows = collectRows();
 
@@ -114,7 +122,7 @@ function main() {
     ...rows.map((r) => {
       const entry = `[${r.title}](./${r.file})`;
       const tags = r.tags.join(", ");
-      const paths = r.paths.map((p) => `\`${p}\``).join(", ");
+      const paths = r.paths.map(formatIndexPath).join(", ");
       return `| ${r.date} | ${r.issue} | ${r.pr} | ${entry} | ${tags} | ${paths} |`;
     }),
     "",

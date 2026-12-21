@@ -138,7 +138,7 @@ detailed prose below each scenario gives the exact wording and defaults.
 
 | Scenario | Base questions to ask |
 | --- | --- |
-| A | Name+directory default (silent, confirmed at Phase 2 plan gate — see below), Q1 Filename convention, Q2 Template sections+heading shape, Q3 Trigger philosophy (+ skill location if unknown), Q4 Commit `INDEX.md`?, Q5 Starter tags |
+| A | Name+directory default (silent, confirmed at Phase 2 plan gate — see below), Q1 Filename convention, Q2 Template sections+heading shape, Q3 Trigger philosophy (+ skill location if unknown), Q4 Commit `INDEX.md`?, Q5 Starter tags, Q6 Post-commit handling |
 | B | Backfill-option question (3 choices); add trigger-mechanism file question only if Phase 0 flagged it unclear |
 | C / Partial | Path-choice question (Verify only / Extend the gap / Rebuild from scratch) |
 
@@ -151,11 +151,11 @@ answer.
 
 | # | Scenario | If user answers Replace — questions to ask | If user answers Leave — questions to ask |
 | --- | --- | --- | --- |
-| O1 | A | None — reuse the Q1-Q5 answers already gathered | None — treat overlap as the existing convention and edit it in place per Phase 3.4 |
-| O2 | B | Ask filename convention, template sections+heading shape, trigger philosophy (scoped to this replacement only) | None — edit in place per Phase 3.4 |
-| O3 | C / Partial | Same three questions as O2 | None — edit in place per Phase 3.4 |
+| O1 | A | None — reuse the Q1-Q6 answers already gathered | None — treat overlap as the existing convention and edit it in place per Phase 3.4 |
+| O2 | B | Ask filename convention, template sections+heading shape, trigger philosophy, and post-commit handling (scoped to this replacement only) | None — edit in place per Phase 3.4 |
+| O3 | C / Partial | Same four questions as O2 | None — edit in place per Phase 3.4 |
 
-**Scenario A** — name + directory settle silent first (below), then five
+**Scenario A** — name + directory settle silent first (below), then six
 questions, this order:
 
 **Name + directory** — default `dev-changelog` / `docs/changelog/`, no ask.
@@ -189,7 +189,8 @@ preference, and cannot default.
 3. **Trigger philosophy** — default to "ask once before the first entry for a
    real issue; after the user opts in, create one new file automatically for
    each follow-up PR on that issue, and update that PR's file for later commits
-   on the same PR" (bundled template Core Rule — see
+   on the same PR; ask before each new entry without a real issue" (bundled
+   template decision table — see
    `assets/dev-changelog/SKILL.md`); confirm or override.
 4. **Commit `INDEX.md`?** — default **no**: gitignore it, and let the search
    script build rows in memory. Committed index is a merge-conflict magnet —
@@ -202,6 +203,20 @@ preference, and cannot default.
 5. **Starter tags** — list 5-10 tags for the main repo areas and stack (e.g.
    `api`, `db`, `frontend`), or confirm an empty starter list. Seeds the
    starter vocabulary in 3.1.
+6. **Post-commit handling** — default to leaving each changelog change
+   unstaged and uncommitted. Offer follow-up docs commit, or follow-up docs
+   commit plus push, as explicit alternatives. With Q4 set to commit the
+   index, include its regenerated diff in that docs commit only after the
+   bundled workflow verifies it contains no unrelated changes or links to
+   entries absent from the prospective commit. If the user selects pushing,
+   require resolving the default branch through the hosting provider and
+   checking branch protection plus applicable repository/organization
+   rulesets. For GitHub, include commands to inspect branch protection and
+   list repo/org rulesets, then fetch each ruleset's details before matching
+   its conditions. Leave the commit local if the target is default/protected
+   or if APIs, permissions, or rule applicability are inconclusive. Include these
+   checks, staged-file checks, push failure behavior, and post-push
+   verification in the generated skill.
 
 **Scenario A early-out** — if, at any point (including mid-flow), the user
 confirms the changelog will stay small (see "When NOT to use this"), stop
@@ -262,7 +277,7 @@ authorization to overwrite another skill's file.
 Merge everything settled in Phases 0-1 — frontmatter schema, index format,
 settled script/task-runner naming, settled trigger-mechanism file list, the
 `issue` derivation rule for non-issue-id filename conventions (Phase 1 Q1), committed-vs-ignored `INDEX.md` choice, Scenario
-A name+directory default plus five answers, or Scenario B backfill choice, or
+A name+directory default plus six answers, or Scenario B backfill choice, or
 Scenario C chosen path — into one concrete, scannable plan. Include the Phase 3
 checklist table with final Done/Missing state and planned action for every
 Missing row. This is the one place the Phase 0 table is reproduced in full
@@ -309,7 +324,7 @@ issue: <issue-id>
 pr: "<PR identifier>"
 date: <YYYY-MM-DD>
 paths:
-  - <path/one>
+  - "path/one"
 tags:
   - <tag-one>
 ---
@@ -338,8 +353,10 @@ tags:
   plan.
 - `paths` — files touched by commits documented in this PR's entry, unioned
   across its commits (not just creation commit — refinements happen), deduped
-  and sorted, exclude changelog directory itself. This is field that really
-  answer "what touched this area." Some entries (e.g. ones about cross-repo
+  and sorted, exclude changelog directory itself. Read Git paths from
+  NUL-delimited output and serialize each path as a complete double-quoted
+  YAML string; verify the parsed paths match the originals. This field answers
+  "what touched this area." Some entries (e.g. ones about cross-repo
   migration, or decision with no direct diff) will rightly have empty
   `paths: []` — that correct, no bug; no force path onto entry that have none.
 - `tags` — **semi-controlled vocabulary specific to target repo**, never
@@ -380,7 +397,12 @@ conflicts. If Q4 = ignored (default), add the index path to `.gitignore`; the
 file is still generated locally for humans to browse.
 
 Format: one row per entry (table or list, whatever fit repo docs style), full
-paths shown — no truncate. Rows are never truncated, so every path stays searchable. Sort by date descending is fine default;
+paths shown without truncation. Escape backslashes, carriage returns, and
+line feeds for display so paths cannot split the row or be confused with
+literal escape sequences. Convert legacy YAML scalars, such as unquoted
+numeric filenames, to strings for display. Search keeps the original
+frontmatter values.
+Sort by date descending is fine default;
 adapt if repo own changelog ordering convention differ. In Scenario A, this
 start as valid, empty-but-well-formed index (header +
 empty table body) — both reference scripts already handle zero entries right.
@@ -443,21 +465,22 @@ read, stop, report its path, and do not write the scripts from memory.
 creates these files must keep one file per PR (or branch when no PR exists).
 On each create-or-update:
 
-1. Establish ownership before editing. Exact `pr` identity match is
-   authoritative. Without a `pr` match, update only an entry added on the
-   current branch with matching issue and no `pr` set, or a new file
-   in the working tree;
-   never infer ownership from issue match alone. A follow-up PR gets a new
-   entry, linked in prose to prior issue entries. Unknown ownership fails
-   closed: create a new entry or surface the git error.
-2. Fill/extend frontmatter (issue and PR ID from known metadata; date from
-   commit, set only when missing — see 3.1; paths unioned only across commits
-   in this PR's entry, excluding changelog directory; tags from vocabulary,
-   prefer reuse). If `git show --name-only` fails or git
-   history is unavailable, set `paths: []` only if that entry has no `paths`
-   yet, leave any existing `paths` values unchanged, and report the fallback
-   to the user.
+1. Establish the work being documented and the write destination before
+   editing. Follow the bundled workflow's scope and ownership checks: exact
+   `pr` identity is authoritative; otherwise a file with no `pr` must be
+   proven to be a new entry for the selected branch. An issue match alone
+   never grants ownership, including on the base branch. A follow-up PR
+   gets a new entry linked to prior issue entries.
+2. Fill/extend frontmatter (issue and PR ID from known metadata; date from the
+   selected commit, set only when missing — see 3.1; paths unioned only across
+   the work documented in this PR's entry, excluding changelog directory;
+   tags from vocabulary, prefer reuse). If `git show --format= --name-only -z`
+   fails or git history is unavailable, set `paths: []` only if that entry
+   has no `paths` yet, leave any existing `paths` values unchanged, and
+   report the fallback to the user.
 3. Never change `date`, `issue`, or an already-set `pr` on later updates.
+   If a known PR's owned entry has no `pr`, fill it and rebuild the index
+   even when the scope's content is already documented.
 4. Refine the PR's existing sections instead of appending one mini-log per
    commit; re-read and preserve concurrent edits.
 5. Run rebuild script so index never goes stale.
@@ -480,14 +503,12 @@ template at `assets/dev-changelog/` (`SKILL.md` + `dev-changelog-template.md`),
 copy into target repo own skill location (wherever Phase 0 found repo skill
 mechanism live — e.g. `.claude/skills/<name>/`, `.agents/skills/<name>/`, or
 equivalent) and rename/fill with Phase 1 Scenario A answers: name, directory,
-filename convention, template shape, trigger philosophy. Bundled template already
-have right shape — Core Rule (ask once for first entry per real issue, then
-create a new entry for each follow-up PR automatically and update only the
-current PR's file on later commits; ask for each MISC entry), numbered workflow (inspect finished commit →
-detect issue/PR identity across whatever tracker this repo use → find or
-create matching file → fill frontmatter and body → run rebuild script) — so
-this step is adaptation (fill placeholders, rename `<CHANGELOG_DIR>`/`{ISSUE}`
-conventions to what Phase 1 settle on), no invention from blank page.
+filename convention, template shape, trigger philosophy, and post-commit
+handling. Adapt the bundled decision table and workflow: inspect the selected
+commit, named PR, or issue scope; resolve issue and PR identity separately;
+find or create the entry owned by that PR (or branch); fill frontmatter and
+body; then rebuild the index. Fill the placeholders, adapt
+`<CHANGELOG_DIR>`/`{ISSUE}` to the chosen conventions, and apply Q6.
 
 ### 3.5 Announce the skill and wire the trigger mechanism
 

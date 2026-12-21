@@ -1,11 +1,11 @@
 ---
-issue: {ISSUE}
+issue: "{ISSUE}"
 pr: "{PR_IDENTIFIER}" # omit this line when no PR is known
-date: {YYYY-MM-DD}
+date: "{YYYY-MM-DD}"
 paths:
-  - {path/one}
+  - {YAML_QUOTED_PATH}
 tags:
-  - {tag-one}
+  - "{tag-one}"
 ---
 
 # {ISSUE}-{NUMBER} {Title Summary}
