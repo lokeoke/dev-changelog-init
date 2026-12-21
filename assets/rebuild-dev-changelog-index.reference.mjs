@@ -57,10 +57,12 @@ function buildRow(file, frontmatter, title) {
   const { issue, date, paths, tags = [] } = frontmatter; // ADAPT: field names, if the target schema differs
   const tagList = Array.isArray(tags) ? tags : [];
   const pathList = Array.isArray(paths) ? paths : [];
+  const pr = frontmatter.pr == null ? "" : String(frontmatter.pr);
   return {
     file,
     date,
     issue,
+    pr,
     title: title || file,
     tags: tagList,
     paths: pathList,
@@ -107,13 +109,13 @@ function main() {
     "directory — do not hand-edit the table. Query it with `npm run search:dev-changelog --",
     "<path-or-tag>`; list the tag vocabulary in use with `npm run search:dev-changelog -- --tags`.",
     "",
-    "| Date | Issue | Entry | Tags | Paths |",
-    "| --- | --- | --- | --- | --- |",
+    "| Date | Issue | PR | Entry | Tags | Paths |",
+    "| --- | --- | --- | --- | --- | --- |",
     ...rows.map((r) => {
       const entry = `[${r.title}](./${r.file})`;
       const tags = r.tags.join(", ");
       const paths = r.paths.map((p) => `\`${p}\``).join(", ");
-      return `| ${r.date} | ${r.issue} | ${entry} | ${tags} | ${paths} |`;
+      return `| ${r.date} | ${r.issue} | ${r.pr} | ${entry} | ${tags} | ${paths} |`;
     }),
     "",
   ];

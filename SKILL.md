@@ -1,6 +1,6 @@
 ---
 name: dev-changelog-init
-description: "Sets up a searchable, filterable changelog system in a repo — bootstraps a per-issue changelog-writing convention from scratch if none exists, retrofits an index onto one that already exists, or verifies/extends a partial prior setup. Adds issue/date/paths/tags frontmatter, a generated INDEX.md, index/search scripts, and triggers so agents check prior history before implementing. Interactive: detects repo state first, asks scenario-specific questions, shows one consolidated plan for confirmation before touching any files. Use when asked to add a changelog, add a changelog index, make a changelog searchable, or extend/retrofit an existing changelog-tracking skill with search."
+description: "Sets up a searchable, filterable changelog system in a repo — bootstraps a one-file-per-PR changelog convention grouped by issue, retrofits an index onto one that already exists, or verifies/extends a partial setup. Adds issue/PR/date/paths/tags frontmatter, a generated INDEX.md, index/search scripts, and triggers so agents check prior history before implementing. Interactive: detects repo state first, asks scenario-specific questions, shows one consolidated plan for confirmation before touching any files. Use when asked to add a changelog, add a changelog index, make a changelog searchable, or extend/retrofit an existing changelog-tracking skill with search."
 argument-hint: "[path to changelog dir | skip backfill]"
 ---
 # Changelog Index
@@ -16,8 +16,8 @@ assume target repo match one shape; Phase 0 exist because it will vary.
 
 1. **No filter** — no metadata, no index. "What past work touch this area" have
    no answer but read every file.
-2. **No trigger** — nothing make agent check old history before work in area, so
-   even perfect index sit unused.
+2. **No trigger** — nothing tell agent old history exist and is searchable for
+   area it work in, so even perfect index sit unused.
 
 Fix only #1 and agents still never look. Fix only #2 (e.g. one blanket "always
 check the changelog" line in top-level instructions file) and you rebuild exact
@@ -26,8 +26,8 @@ no follow reliable. Both piece needed.
 
 ## When NOT to use this
 
-Changelog directory (exist or planned) would hold only handful of entries, no
-growth. Index earn cost only when volume big enough that read-everything not
+Changelog directory (exist or planned) would hold fewer than 20 entries and is
+not expected to grow past that. Index earn cost only when volume big enough that read-everything not
 fastest. If unsure, ask user, no assume; this can also pop mid-flow as Scenario A
 early-out (see Phase 1).
 
@@ -186,9 +186,10 @@ preference, and cannot default.
    3.3**: rebuild script title parser assume H1 first token (up to first
    space) is the id and rest is title — if this answer change that shape,
    Phase 3.3 must adapt parser too, not just template.
-3. **Trigger philosophy** — default to "ask once whether to create first entry
-   for given issue, then update it automatic on every meaningful commit after,
-   no ask again" (bundled template Core Rule — see
+3. **Trigger philosophy** — default to "ask once before the first entry for a
+   real issue; after the user opts in, create one new file automatically for
+   each follow-up PR on that issue, and update that PR's file for later commits
+   on the same PR" (bundled template Core Rule — see
    `assets/dev-changelog/SKILL.md`); confirm or override.
 4. **Commit `INDEX.md`?** — default **no**: gitignore it, and let the search
    script build rows in memory. Committed index is a merge-conflict magnet —
@@ -305,6 +306,7 @@ never bundle it silently into another line.
 ```yaml
 ---
 issue: <issue-id>
+pr: "<PR identifier>"
 date: <YYYY-MM-DD>
 paths:
   - <path/one>
@@ -313,10 +315,17 @@ tags:
 ---
 ```
 
-- `issue` — whatever issue/PR id filename already encode (or, in Scenario A,
-  whatever Phase 1 settle on). Tracker-agnostic: a Jira/Linear-style key, a
+- `issue` — the tracker/issue id associated with this entry, chosen according
+  to the filename convention. Tracker-agnostic: a Jira/Linear-style key, a
   bare GitHub Issue number, or any other id shape this repo uses — the field
-  name stays `issue` regardless of which tracker issued it.
+  name stays `issue` regardless of which tracker issued it. The PR identifier
+  is stored separately in `pr`.
+- `pr` — optional platform-native PR identifier as a quoted string (for
+  example `"#42"`, `"!42"`, or a full PR URL when no unique short identifier
+  exists). Set when creating a PR entry; if no PR is known yet, omit it and
+  fill it only when the file is later proven to belong to that PR. Freeze once
+  set. This identifies the entry's owner; it does not replace issue grouping
+  or the frozen `issue` value.
 - `date` — day-granularity, set once at creation from commit that first add file
   (`git log --follow --diff-filter=A --format=%cs -- <file>` or equivalent).
   Set only when missing; never touched by later in-place updates — it stable
@@ -324,9 +333,11 @@ tags:
   many commits, keep this frozen on purpose. If the repo has no git history
   for an entry file, or the git command fails (not a git repo, shallow clone),
   set `date` from the date in the filename or else the file's last-modified
-  date, set `paths: []`, and report the fallback in the Phase 2 plan.
-- `paths` — files touched, unioned across every commit that ever
-  create/update entry (not just creation commit — refinements happen), deduped
+  date, set `paths: []` only if the entry has no `paths` yet (leave any
+  existing `paths` values unchanged), and report the fallback in the Phase 2
+  plan.
+- `paths` — files touched by commits documented in this PR's entry, unioned
+  across its commits (not just creation commit — refinements happen), deduped
   and sorted, exclude changelog directory itself. This is field that really
   answer "what touched this area." Some entries (e.g. ones about cross-repo
   migration, or decision with no direct diff) will rightly have empty
@@ -383,10 +394,13 @@ Same contract whatever implementation language:
    lazy/incremental backfill safe — and rewrite index file from scratch every
    run. Treat `issue` as required only when Phase 1 Q1 selected an issue-id
    convention; otherwise require `date` and an `issue` derived per Q1.
+   If a file's frontmatter cannot be parsed as YAML, skip it with a warning
+   that names the file path, do not hard fail, and count it in the skipped
+   total used by Phase 4 step 4.
 2. **Search** — build rows in memory from entry frontmatter (reuse the rebuild
    script's row collection; never parse `INDEX.md`, which may be gitignored,
    stale, or absent), match query
-   against path/tag/title text (case-insensitive substring enough at scale this
+   against path/tag/PR identifier/title text (case-insensitive substring enough at scale this
    built for; no add glob-matching machinery unless substring really prove not
    enough), and `--tags` mode that list vocabulary now in use. Exit non-zero only
    on real usage error (no query) — "no matches" is legit answer,
@@ -426,15 +440,26 @@ read, stop, report its path, and do not write the scripts from memory.
 ### 3.4 Changelog-writing skill
 
 **Scenario B / Extend / Rebuild-from-scratch**: whatever skill/process now
-create these files need to, on every create-or-update:
+creates these files must keep one file per PR (or branch when no PR exists).
+On each create-or-update:
 
-1. Fill/extend frontmatter (issue from what it already parse; date from commit,
-   set only when missing — see 3.1; paths unioned from `git show --name-only`, exclude changelog directory; tags
-   from vocabulary, prefer reuse). If `git show --name-only` fails or git
-   history is unavailable, set `paths: []` for that entry, leave any existing
-   `paths` values unchanged, and report the fallback to the user.
-2. Never change `date` or `issue` once set, on later in-place updates.
-3. Run rebuild script so index never go stale.
+1. Establish ownership before editing. Exact `pr` identity match is
+   authoritative. Without PR metadata, update only an entry added on the
+   current branch with matching issue, or a new file in the working tree;
+   never infer ownership from issue match alone. A follow-up PR gets a new
+   entry, linked in prose to prior issue entries. Unknown ownership fails
+   closed: create a new entry or surface the git error.
+2. Fill/extend frontmatter (issue and PR ID from known metadata; date from
+   commit, set only when missing — see 3.1; paths unioned only across commits
+   in this PR's entry, excluding changelog directory; tags from vocabulary,
+   prefer reuse). If `git show --name-only` fails or git
+   history is unavailable, set `paths: []` only if that entry has no `paths`
+   yet, leave any existing `paths` values unchanged, and report the fallback
+   to the user.
+3. Never change `date`, `issue`, or an already-set `pr` on later updates.
+4. Refine the PR's existing sections instead of appending one mini-log per
+   commit; re-read and preserve concurrent edits.
+5. Run rebuild script so index never goes stale.
 
 Edit that skill own instructions file and template direct — no build parallel
 mechanism next to it.
@@ -455,8 +480,9 @@ copy into target repo own skill location (wherever Phase 0 found repo skill
 mechanism live — e.g. `.claude/skills/<name>/`, `.agents/skills/<name>/`, or
 equivalent) and rename/fill with Phase 1 Scenario A answers: name, directory,
 filename convention, template shape, trigger philosophy. Bundled template already
-have right shape — Core Rule (ask once for first entry per issue, update
-automatic no ask again after), numbered workflow (inspect finished commit →
+have right shape — Core Rule (ask once for first entry per real issue, then
+create a new entry for each follow-up PR automatically and update only the
+current PR's file on later commits; ask for each MISC entry), numbered workflow (inspect finished commit →
 detect issue/PR identity across whatever tracker this repo use → find or
 create matching file → fill frontmatter and body → run rebuild script) — so
 this step is adaptation (fill placeholders, rename `<CHANGELOG_DIR>`/`{ISSUE}`
@@ -492,6 +518,9 @@ whatever else changed.
   2. Keep only directories with at least 5 entries.
   3. Take the top 3 by count (never more than 3). Break ties at the 3rd-place
      cutoff by most recent entry `date`, then alphabetically by directory name.
+     If no directory has at least 5 entries, add no path-scoped pointers, and
+     add the one-line top-level discoverability note (next bullet) to the
+     always-loaded top-level file(s) instead.
   4. For each selected area, the pointer is a short discoverability line
      ("changelog for this area is indexed at X, searchable with Y") — same
      factual framing as the one-line top-level note defined in the next bullet
@@ -516,10 +545,12 @@ whatever else changed.
 Mechanical part only — ask already happened in Phase 1. `issue`/`date`/`paths`
 fully derivable from git history (script it, no hand-transcribe). `tags` need
 content skim per entry against repo-specific vocabulary — for more than 10
-entries, this is one place in whole skill that truly parallelize: batch
-entries and classify batches at once (if environment have multi-agent
-orchestration tool, use it here specific — this step, no rest of skill, is
-fan-out-shaped part) instead of read all entries one by one. Freeze tag
+entries, this is one place in whole skill that truly parallelize: split the
+entries into batches of 10 entries each and classify each batch in parallel.
+If a multi-agent orchestration tool is available, run the batches in parallel
+with it (this step, no rest of skill, is fan-out-shaped part). If not, process
+the batches sequentially in this session. Either way, no read all entries one
+by one outside batches. Freeze tag
 vocabulary for duration of this pass only — snapshot the starter list from 3.1
 at pass start and ignore later `--tags` output until the pass ends (this
 overrides the `--tags` rule in 3.1 for this pass): batch agents pick from the frozen list
@@ -544,10 +575,10 @@ return: semi-controlled vocabulary, new tags allowed when no existing one fit.
    right, delete it, rebuild again, confirm it vanish clean (prove regeneration,
    no accumulation). Skip this step and step 2 if Scenario C Verify-only path
    chosen — that path make no edits by design. If the test entry does not appear correctly or
-   does not vanish after rebuild, stop, diagnose the rebuild script logic, fix
-   it, and re-run this verification before proceeding to step 2. If a fix to
-   the rebuild script or skill wiring is needed, stop and get explicit user
-   approval before editing.
+   does not vanish after rebuild, stop and diagnose the rebuild script logic,
+   then get explicit user approval before editing the rebuild script or skill
+   wiring. After approval, fix it and re-run this verification before
+   proceeding to step 2.
 2. Unless Verify-only, separately exercise **changelog-writing skill itself** end to end — make one
    small real (or throwaway-branch) commit — do not create it unless the
    Phase 2 plan included it — and let that skill create or update
@@ -557,20 +588,20 @@ return: semi-controlled vocabulary, new tags allowed when no existing one fit.
    rebuild automatic. Test only rebuild script direct no prove skill integration
   work; both need check. If the skill does not fill frontmatter or fire the
   rebuild during this test, do not report success — identify the missing
-  wiring, fix it, and re-run the end-to-end test before completing.
+  wiring, get explicit user approval as in step 1, fix it, and re-run the
+  end-to-end test before completing.
 3. Search by known path and known tag from real entry; confirm nonsense query
    give clean "no matches" and exit 0.
-4. Run repo own lint/format/test gate. If Scenario A was chosen (no backfill),
-   confirm the index contains zero rows and the changelog directory contains
-   no entries (the test entry from step 1 was removed). If full backfill was chosen, confirm
-   index entry count match changelog directory file count. If lazy or
-   follow-up backfill was chosen, confirm instead that index entry count plus
-   the number of files the rebuild script warned about and skipped equals the
-   changelog directory file count. If the path is Scenario C Verify-only or
-   Extend the gap and no backfill was chosen, confirm index entry count plus
-   the number of files the rebuild script warned about and skipped equals the
-   changelog directory file count. If the path is Scenario C Extend the gap and
-   entries lack frontmatter, treat it as lazy backfill for count purposes.
+4. Run repo own lint/format/test gate, then confirm counts. `skipped` = files
+   the rebuild script warned about and skipped; `files` = changelog directory
+   entry files, excluding `INDEX.md`.
+
+   | Scenario | Backfill choice | Expected count formula |
+   | --- | --- | --- |
+   | A | none | index rows = 0 and files = 0 (step 1 test entry removed) |
+   | B, or C Rebuild from scratch | full backfill | index rows = files |
+   | Any (incl. C Extend the gap with entries lacking frontmatter) | lazy or follow-up backfill | index rows + skipped = files |
+   | C Verify-only or Extend the gap | none | index rows + skipped = files |
 5. If repo run static analysis in CI, confirm new scripts pass it — no wait for
    CI round-trip to find out; check local if there way to (equivalent linter, or
    read specific rules that commonly fire, see notes in Phase 3.3).

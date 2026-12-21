@@ -4,16 +4,22 @@
 // ADAPT-marked lines; if the target repo isn't Node, reimplement using this
 // as a spec — same CLI contract, same exit-code conventions.
 //
-// Searches changelog entries for a path, tag, or title. Builds the rows in
+// Searches changelog entries for a path, tag, PR identifier, or title. Builds the rows in
 // memory from entry frontmatter (via the rebuild script's collectRows()), so it
 // works the same whether INDEX.md is committed, gitignored, stale, or absent.
 
 import { collectRows } from "./rebuild-dev-changelog-index.mjs"; // ADAPT: this script's real filename
 
 function rowText(row) {
-  return [row.date, row.issue, row.title, row.file, row.tags.join(", "), row.paths.join(", ")]
-    .join(" ")
-    .toLowerCase();
+  return [
+    row.date,
+    row.issue,
+    row.pr,
+    row.title,
+    row.file,
+    row.tags.join(", "),
+    row.paths.join(", "),
+  ].join(" ").toLowerCase();
 }
 
 function main() {
@@ -43,7 +49,8 @@ function main() {
   }
 
   for (const row of matches) {
-    console.log(`${row.date} ${row.issue} — [${row.title}](./${row.file}) [${row.tags.join(", ")}]`);
+    const pr = row.pr ? ` ${row.pr}` : "";
+    console.log(`${row.date} ${row.issue}${pr} — [${row.title}](./${row.file}) [${row.tags.join(", ")}]`);
     console.log(`  ${row.paths.map((p) => `\`${p}\``).join(", ")}`);
   }
 }
