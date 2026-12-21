@@ -107,9 +107,10 @@ specifies a commit range, ask the user to name one commit before continuing.
       from `git status --short <CHANGELOG_DIR>`; only new files for this task
       qualify.
    d. **Filter.** Keep only `{issue}-*.md` candidates whose filename issue
-      matches the current issue. When the current PR identity is known, also
-      drop candidates whose `pr` is set to a different PR (for example,
-      another PR's entry carried in by a stacked branch). Modified historical
+      matches the current issue. Drop any candidate with a non-empty `pr`:
+      exact matches were already handled in (a), so a set `pr` here belongs
+      to another PR (for example, carried in by a stacked branch) or cannot be
+      verified because PR lookup is unavailable. Modified historical
       files are not proof of ownership.
    e. **Decide.** Apply decision table rows 6-9 to the candidates found.
    - If the base cannot be established or the diff/status command fails, do
@@ -163,6 +164,9 @@ specifies a commit range, ask the user to name one commit before continuing.
    - Use `dev-changelog-template.md` (bundled alongside this file) for new files.
      If this template file is missing, stop and report that the template
      file could not be found rather than fabricating a structure.
+   - Drop the template's conditional lines when they do not apply: omit the
+     `pr` line when no PR is known, and omit the `Builds on:` line for a first
+     entry (no prior file). Never leave `{...}` placeholders in the result.
    - Keep the frontmatter block and these three sections exactly:
      - `## Goal of these changes`
      - `## Problems during implementation`

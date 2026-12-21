@@ -445,7 +445,7 @@ On each create-or-update:
 
 1. Establish ownership before editing. Exact `pr` identity match is
    authoritative. Without a `pr` match, update only an entry added on the
-   current branch with matching issue and no conflicting `pr`, or a new file
+   current branch with matching issue and no `pr` set, or a new file
    in the working tree;
    never infer ownership from issue match alone. A follow-up PR gets a new
    entry, linked in prose to prior issue entries. Unknown ownership fails

@@ -1,6 +1,6 @@
 ---
 issue: {ISSUE}
-pr: "{PR_IDENTIFIER}"
+pr: "{PR_IDENTIFIER}" # omit this line when no PR is known
 date: {YYYY-MM-DD}
 paths:
   - {path/one}
@@ -10,6 +10,7 @@ tags:
 
 # {ISSUE}-{NUMBER} {Title Summary}
 
+<!-- Follow-up entries only; omit the next line for a first entry. -->
 Builds on: [prior entry](./{PRIOR_FILENAME})
 
 ## Goal of these changes
