@@ -75,7 +75,8 @@ name one commit before continuing.
      the user to confirm the intended scope, and stop. Do not substitute HEAD
      or the current branch.
    - For a single commit, use `git show --stat --oneline <COMMIT>` and
-     `git show --name-only <COMMIT>` as the source of truth. Use
+     `git show --format= --name-only -z <COMMIT>` as the source of truth for
+     paths. Split on NUL, not on whitespace or newlines. Use
      `git show <COMMIT>` when implementation detail is needed. For a merge
      commit, use `git show --stat -m <COMMIT>` or diff against the merge base
      to determine changed files.
@@ -224,12 +225,17 @@ name one commit before continuing.
        for reconstructing `date` on an already-committed changelog file that
        lacks it.
      - `paths` — files changed in the selected scope: for one commit use
-       `git show --name-only <COMMIT>` (add `-m` for merge commits); for a
-       named PR use its changed files; for a named issue use the union of
+       the NUL-delimited paths from step 1 (add `-m` for merge commits); for
+       a named PR use its changed files; for a named issue use the union of
        files changed by its relevant commits within the selected PR/branch.
        Union with paths already listed in this entry, excluding
        `<CHANGELOG_DIR>` itself, deduped and sorted. `paths: []` is valid
        when the scope has no direct file diff.
+       For each list item, replace `{YAML_QUOTED_PATH}` with a complete
+       double-quoted YAML string, including the quotes. Use a YAML serializer
+       to escape the literal path (including quotes, backslashes, and line
+       breaks); never interpolate raw paths into quotes. Parse the generated
+       frontmatter and verify that `paths` round-trips exactly before writing.
      - `tags` — pick from the vocabulary already in use (run
        `scripts/search-changelogs.sh --tags` to list existing tags); reuse an existing tag over inventing a near-duplicate. If no
        entries exist yet, choose 1-3 new lowercase kebab-case tags
@@ -254,23 +260,32 @@ name one commit before continuing.
    - A commit-scoped run starts only after a successful commit. A named PR or
      issue run documents commits already in scope.
    - If only writing a commit message, do not run this workflow.
+   - Before rebuilding, check whether `<CHANGELOG_DIR>/INDEX.md` is tracked
+     and has staged or unstaged changes. If a tracked index is already dirty,
+     leave it untouched, skip the follow-up commit and push, and report why
+     the index could not be rebuilt safely.
    - After writing or editing frontmatter, run the index rebuild command
      configured in the repo (for example, `npm run changelog:index`) so the
      index never drifts from the file it was just generated from. If no such
      command is configured, it is unknown, or it fails, stop and report that
      the index may be stale and that manual regeneration is needed.
    - If `INDEX.md` is gitignored, the rebuild only refreshes a local browsing
-     copy; search never reads it. If it is committed, leave it unstaged like
-     any other post-commit change (see below).
+     copy; search never reads it. Never stage an ignored index.
    - Follow the repository's configured post-commit policy. If no policy was
      configured, leave the changelog unstaged and uncommitted.
    - For a follow-up docs commit, recheck the write destination from step 2
-     before staging. Then inspect
-     `git diff --cached --name-only`. If any file other than the changelog
-     file is already staged, stop without changing the index. Otherwise stage
-     only the changelog file, inspect the staged paths again, and stop if any
-     unrelated file appears. Commit only the changelog file with the
-     repository's configured message convention.
+     before staging. The allowed set is this task's changelog entry and,
+     when tracked and changed by this rebuild, `INDEX.md`. Compare the
+     regenerated index with `HEAD`: the diff must affect only this entry's
+     row, and every linked entry must already exist in `HEAD` or be included
+     in this commit. If either check fails or is inconclusive, leave the
+     changes uncommitted and report why.
+   - Inspect `git diff --cached --name-only` before staging. If any file
+     outside the allowed set is staged, stop without changing the staging
+     area. Stage only the allowed changes, inspect the staged paths and diff
+     again, and stop if anything is outside the task's scope. Commit both
+     files together when the tracked index changed, using the repository's
+     configured message convention.
    - Push only when the configured policy allows it. Resolve the destination
      repository and branch before pushing. If that target is not the selected
      PR/branch or an approved destination, leave the commit local. Resolve the
@@ -280,17 +295,23 @@ name one commit before continuing.
      applicable repository or organization rulesets for the target branch.
      For GitHub, inspect the branch with
      `gh api repos/<owner>/<repo>/branches/<branch>/protection`, and inspect
-     repository rulesets (`gh api repos/<owner>/<repo>/rulesets --paginate`)
+     repository rulesets, including inherited ones
+     (`gh api 'repos/<owner>/<repo>/rulesets?includes_parents=true' --paginate`),
      plus organization rulesets when applicable
-     (`gh api orgs/<org>/rulesets --paginate`). Check ruleset patterns against
-     the target branch; a missing branch-protection response does not replace
-     checking rulesets. If the target is the default or a protected branch,
+     (`gh api orgs/<org>/rulesets --paginate`). The lists are summaries. Fetch
+     each ruleset's details from its API self link or the owning endpoint:
+     `gh api repos/<owner>/<repo>/rulesets/<id>` for repository rulesets and
+     `gh api orgs/<org>/rulesets/<id>` for organization rulesets. Use the
+     returned target, conditions, and enforcement to check whether the
+     repository and branch are covered by an enforced ruleset. A missing
+     branch-protection response does not replace checking rulesets. If the
+     target is the default or a protected branch,
      or an API, permission, or rule-matching check is unavailable or
      inconclusive, stop and leave the commit local. Do not treat a successful
      push as a protection check. Never force-push or amend to recover from a
      failed push.
-   - After a successful push, verify the changelog is clean and the branch is
-     not ahead of its upstream.
+   - After a successful push, verify the changelog and any committed index
+     are clean and the branch is not ahead of its upstream.
    - Never stage unrelated files.
 
 ## Output Expectations

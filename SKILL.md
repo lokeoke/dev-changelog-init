@@ -205,13 +205,16 @@ preference, and cannot default.
    starter vocabulary in 3.1.
 6. **Post-commit handling** — default to leaving each changelog change
    unstaged and uncommitted. Offer follow-up docs commit, or follow-up docs
-   commit plus push, as explicit alternatives. If the user selects pushing,
+   commit plus push, as explicit alternatives. With Q4 set to commit the
+   index, include its regenerated diff in that docs commit only after the
+   bundled workflow verifies it contains no unrelated changes or links to
+   entries absent from the prospective commit. If the user selects pushing,
    require resolving the default branch through the hosting provider and
    checking branch protection plus applicable repository/organization
    rulesets. For GitHub, include commands to inspect branch protection and
-   matching repo/org rulesets, and stop if APIs, permissions, or rule
-   applicability are inconclusive. Stop and leave the commit local if the
-   target is default/protected or either status is unknown. Include these
+   list repo/org rulesets, then fetch each ruleset's details before matching
+   its conditions. Leave the commit local if the target is default/protected
+   or if APIs, permissions, or rule applicability are inconclusive. Include these
    checks, staged-file checks, push failure behavior, and post-push
    verification in the generated skill.
 
@@ -321,7 +324,7 @@ issue: <issue-id>
 pr: "<PR identifier>"
 date: <YYYY-MM-DD>
 paths:
-  - <path/one>
+  - "path/one"
 tags:
   - <tag-one>
 ---
@@ -350,8 +353,10 @@ tags:
   plan.
 - `paths` — files touched by commits documented in this PR's entry, unioned
   across its commits (not just creation commit — refinements happen), deduped
-  and sorted, exclude changelog directory itself. This is field that really
-  answer "what touched this area." Some entries (e.g. ones about cross-repo
+  and sorted, exclude changelog directory itself. Read Git paths from
+  NUL-delimited output and serialize each path as a complete double-quoted
+  YAML string; verify the parsed paths match the originals. This field answers
+  "what touched this area." Some entries (e.g. ones about cross-repo
   migration, or decision with no direct diff) will rightly have empty
   `paths: []` — that correct, no bug; no force path onto entry that have none.
 - `tags` — **semi-controlled vocabulary specific to target repo**, never
@@ -464,10 +469,10 @@ On each create-or-update:
 2. Fill/extend frontmatter (issue and PR ID from known metadata; date from the
    selected commit, set only when missing — see 3.1; paths unioned only across
    the work documented in this PR's entry, excluding changelog directory;
-   tags from vocabulary, prefer reuse). If `git show --name-only` fails or git
-   history is unavailable, set `paths: []` only if that entry has no `paths`
-   yet, leave any existing `paths` values unchanged, and report the fallback
-   to the user.
+   tags from vocabulary, prefer reuse). If `git show --format= --name-only -z`
+   fails or git history is unavailable, set `paths: []` only if that entry
+   has no `paths` yet, leave any existing `paths` values unchanged, and
+   report the fallback to the user.
 3. Never change `date`, `issue`, or an already-set `pr` on later updates.
    If a known PR's owned entry has no `pr`, fill it and rebuild the index
    even when the scope's content is already documented.
